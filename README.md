@@ -38,6 +38,40 @@ indexing-strategy trade-offs, and anti-hallucination design, and
 [`docs/lcel_pipeline_design.md`](docs/lcel_pipeline_design.md) for how the
 LangChain chain itself is composed.
 
+## Evaluation results
+
+Measured on the bundled 20-ticket dataset against `gpt-4o-mini`, using the
+15-query evaluation set in `modules/evaluation/evaluation_queries.json`:
+
+| k | Precision | Recall | F1 |
+|---|---|---|---|
+| 1 | 1.00 | 0.60 | 0.72 |
+| 3 | 0.56 | 0.90 | 0.67 |
+| 5 | 0.36 | 0.94 | 0.51 |
+| 10 | 0.19 | 1.00 | 0.32 |
+
+Generation quality (LLM-as-judge, sample): groundedness 1.00, completeness
+0.80 -- sampled answers were fully supported by the retrieved tickets, with
+no unsupported claims.
+
+At `k=3`, the release gate correctly **BLOCKs** deployment: precision
+(0.56) falls below the 0.70 production threshold, diagnosed as a Pattern B
+failure (low precision, high recall -- too many irrelevant docs in the
+result set) with concrete next steps (MMR, metadata filtering, or better
+embeddings). That's the harness doing its job -- catching a retrieval
+regression and explaining why, rather than shipping a silently worse
+configuration.
+
+The agentic module's tool-selection harness
+(`modules/agentic_rag/main.py`) scores **100% (5/5)** on routing queries to
+the correct tool (semantic search vs. exact ticket lookup vs. category
+search vs. database statistics).
+
+Reproduce with:
+```bash
+cd modules/evaluation && python main.py
+```
+
 ## Project structure
 
 ```
