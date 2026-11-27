@@ -87,17 +87,27 @@ def run_agent(llm_with_tools, tools, messages, max_iterations=5):
 
     return messages, "Maximum iterations reached. Could not complete the task.", tools_used
 
-
-def apply_window(history, window_turns=WINDOW_TURNS):
-    """Keep only the most recent `window_turns` human/AI/tool exchanges.
-    Drops oldest messages first but always keeps the leading SystemMessage
-    if one is present at index 0."""
+def apply_window(history, window_turns=3):
+    """
+    Keep the most recent N human-initiated turns.
+    Preserve the first SystemMessage if present.
+    """
+    if window_turns < 0:
+        raise ValueError("window_turns must be >= 0")
     if not history:
-        return history
-    system = [history[0]] if isinstance(history[0], SystemMessage) else []
+        return []
+    system = (
+        [history[0]]
+        if isinstance(history[0], SystemMessage)
+        else []
+    )
     rest = history[len(system):]
-    # A "turn" here is loosely bounded by HumanMessage starts; keep the tail.
-    human_indices = [i for i, m in enumerate(rest) if isinstance(m, HumanMessage)]
+    if window_turns == 0:
+        return system
+    human_indices = [
+        i for i, message in enumerate(rest)
+        if isinstance(message, HumanMessage)
+    ]
     if len(human_indices) > window_turns:
         cutoff = human_indices[-window_turns]
         rest = rest[cutoff:]
